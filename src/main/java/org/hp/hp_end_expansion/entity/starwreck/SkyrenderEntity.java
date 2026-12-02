@@ -867,8 +867,11 @@ public class SkyrenderEntity extends Monster implements GeoEntity {
             Vec3 d = e.position().subtract(position());
             if (d.horizontalDistance() > 6.75 || Math.abs(signedAngle(d)) > 55 || d.y < -1.875 || d.y > 5) continue;
             if (e.hurt(damageSources().mobAttack(this), dmg)) {
-                e.setDeltaMovement(e.getDeltaMovement().add(f.x * 1.1, 0.8, f.z * 1.1));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    e.setDeltaMovement(e.getDeltaMovement().add(f.x * 1.1 * scale, 0.8 * scale, f.z * 1.1 * scale));
+                    e.hurtMarked = true;
+                }
                 count++;
             }
         }
@@ -1198,10 +1201,12 @@ public class SkyrenderEntity extends Monster implements GeoEntity {
     }
 
     private static void push(LivingEntity e, Vec3 dir, double horizontal, double up) {
+        double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        if (scale <= 0.0D) return;
         Vec3 flat = new Vec3(dir.x, 0, dir.z);
         if (flat.lengthSqr() < 1.0E-4) flat = new Vec3(1, 0, 0);
         flat = flat.normalize();
-        e.setDeltaMovement(e.getDeltaMovement().add(flat.x * horizontal, up, flat.z * horizontal));
+        e.setDeltaMovement(e.getDeltaMovement().add(flat.x * horizontal * scale, up * scale, flat.z * horizontal * scale));
         e.hurtMarked = true;
     }
 

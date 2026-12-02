@@ -674,9 +674,12 @@ public final class RiftMatriarchEntity extends Monster implements GeoEntity {
                     player.hurt(this.damageSources().indirectMagic(this, this), CombatConfigs.RIFT_MATRIARCH.damage("fieldDamage"));
                 }
                 if (this.fieldTicks % 10 == 0 && rel.lengthSqr() > 0.25D) {
-                    Vec3 pull = rel.normalize().scale(0.25D);
-                    player.push(pull.x, 0.0D, pull.z);
-                    player.hurtMarked = true;
+                    double scale = Math.max(0.0D, 1.0D - player.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                    if (scale > 0.0D) {
+                        Vec3 pull = rel.normalize().scale(0.25D * scale);
+                        player.push(pull.x, 0.0D, pull.z);
+                        player.hurtMarked = true;
+                    }
                 }
             }
         }
@@ -783,11 +786,15 @@ public final class RiftMatriarchEntity extends Monster implements GeoEntity {
     private void tickTransition(int t) {
         if (t == 20 && this.level() instanceof ServerLevel serverLevel) {
             for (Player player : this.playersInArena(serverLevel)) {
+                double scale = Math.max(0.0D, 1.0D - player.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale <= 0.0D) {
+                    continue;
+                }
                 Vec3 away = player.position().subtract(this.position()).multiply(1.0D, 0.0D, 1.0D);
                 if (away.lengthSqr() > 1.0E-4D) {
-                    away = away.normalize().scale(0.6D);
+                    away = away.normalize().scale(0.6D * scale);
                 }
-                player.push(away.x, 1.0D, away.z);
+                player.push(away.x, 1.0D * scale, away.z);
                 player.hurtMarked = true;
             }
             VoidRayVfxEntity.spawn(serverLevel, VoidRayVfxEntity.KIND_SHOCK, this.position().add(0.0D, 0.05D, 0.0D), 0.0F, 16.0F, 0, 16, this);
@@ -888,8 +895,11 @@ public final class RiftMatriarchEntity extends Monster implements GeoEntity {
                 continue;
             }
             if (victim.hurt(this.damageSources().mobAttack(this), damage)) {
-                victim.push(0.0D, 0.8D, 0.0D);
-                victim.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    victim.push(0.0D, 0.8D * scale, 0.0D);
+                    victim.hurtMarked = true;
+                }
             }
         }
     }

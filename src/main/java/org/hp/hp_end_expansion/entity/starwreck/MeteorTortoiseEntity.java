@@ -194,8 +194,11 @@ public final class MeteorTortoiseEntity extends PathfinderMob implements GeoEnti
                 Vec3 away = victim.position().subtract(center).multiply(1, 0, 1);
                 away = away.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : away.normalize();
                 victim.knockback(1.1, -away.x, -away.z);
-                victim.setDeltaMovement(victim.getDeltaMovement().add(0, 0.35, 0));
-                victim.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    victim.setDeltaMovement(victim.getDeltaMovement().add(0, 0.35 * scale, 0));
+                    victim.hurtMarked = true;
+                }
             }
         }
         BlockState ground = getBlockStateOn();

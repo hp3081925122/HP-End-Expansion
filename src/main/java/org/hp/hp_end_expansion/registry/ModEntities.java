@@ -2,7 +2,6 @@ package org.hp.hp_end_expansion.registry;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -268,7 +267,8 @@ public final class ModEntities {
             PathfinderMob::checkMobSpawnRules, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(LANTERN_JELLYFISH.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             ModEntities::lanternJellyfishSpawn, RegisterSpawnPlacementsEvent.Operation.REPLACE);
-        event.register(GLIMMERFIN.get(), SpawnPlacementTypes.IN_WATER, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+        // 萤鳍鱼：潮光礁海空中漂浮鱼群，地面触发生成后立即升空游曳
+        event.register(GLIMMERFIN.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             ModEntities::glimmerfinSpawn, RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(TIDE_REMNANT_HERMIT_CRAB.get(), SpawnPlacementTypes.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             ModEntities::tideCrabSpawn, RegisterSpawnPlacementsEvent.Operation.REPLACE);
@@ -367,13 +367,12 @@ public final class ModEntities {
     }
 
     private static boolean glimmerfinSpawn(EntityType<GlimmerfinEntity> type, ServerLevelAccessor level, MobSpawnType reason, BlockPos pos, RandomSource random) {
-        if ((reason == MobSpawnType.NATURAL || reason == MobSpawnType.CHUNK_GENERATION)
-            && (!level.getFluidState(pos).is(FluidTags.WATER) || !level.getFluidState(pos.above()).is(FluidTags.WATER))) {
+        if (!Mob.checkMobSpawnRules(type, level, reason, pos, random)) {
             return false;
         }
         return reason != MobSpawnType.NATURAL
             && reason != MobSpawnType.CHUNK_GENERATION
             || level.getBiome(pos).is(TidelightWorldgen.BIOME)
-            && level.getEntitiesOfClass(GlimmerfinEntity.class, new AABB(pos).inflate(12.0D), e -> e.isAlive()).isEmpty();
+            && level.getEntitiesOfClass(GlimmerfinEntity.class, new AABB(pos).inflate(16.0D), e -> e.isAlive()).size() < 5;
     }
 }

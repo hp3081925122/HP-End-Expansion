@@ -12,6 +12,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -90,8 +91,12 @@ public final class AbyssVfxEntity extends Entity {
             if (v.position().subtract(position()).horizontalDistance() > SPIKE_RADIUS + v.getBbWidth() * 0.5) continue;
             v.invulnerableTime = 0;
             if (v.hurt(source(), SPIKE_DAMAGE)) {
-                v.setDeltaMovement(v.getDeltaMovement().multiply(0.4, 0, 0.4).add(0, 0.75, 0));
-                v.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    Vec3 mv = v.getDeltaMovement();
+                    v.setDeltaMovement(mv.x * (1.0D - 0.6D * scale), mv.y * (1.0D - scale) + 0.75D * scale, mv.z * (1.0D - 0.6D * scale));
+                    v.hurtMarked = true;
+                }
             }
         }
         server.playSound(null, getX(), getY(), getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.8F, 0.7F + random.nextFloat() * 0.2F);

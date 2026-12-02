@@ -364,9 +364,11 @@ public final class TideRemnantHermitCrabEntity extends PathfinderMob implements 
         return false;
     }
 
-    // 只抓不超过玩家体型 1.5 倍、没在骑乘的目标
+    // 只抓不超过玩家体型 1.5 倍、没在骑乘且未完全免疫击退的目标
     private static boolean grabbable(LivingEntity e) {
-        return !e.isPassenger() && !e.isVehicle() && e.getBbWidth() * e.getBbHeight() <= 0.6F * 1.8F * 1.5F;
+        return !e.isPassenger() && !e.isVehicle()
+            && e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 1.0D
+            && e.getBbWidth() * e.getBbHeight() <= 0.6F * 1.8F * 1.5F;
     }
 
     private void startSkill(byte skill) {
@@ -436,8 +438,11 @@ public final class TideRemnantHermitCrabEntity extends PathfinderMob implements 
             if (victim.hurt(damageSources().mobAttack(this), CLAW_DAMAGE)) {
                 Vec3 away = horizontalAway(victim.position(), at);
                 victim.knockback(0.5, -away.x, -away.z);
-                victim.setDeltaMovement(victim.getDeltaMovement().add(0, -0.3, 0));
-                victim.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    victim.setDeltaMovement(victim.getDeltaMovement().add(0, -0.3 * scale, 0));
+                    victim.hurtMarked = true;
+                }
             }
             if (blocking && victim instanceof Player p) disableShield(p);
         }
@@ -496,9 +501,13 @@ public final class TideRemnantHermitCrabEntity extends PathfinderMob implements 
             Vec3 at = gripAt(GRAB_SLAM);
             Vec3 ground = new Vec3(at.x, getY(), at.z);
             if (victim.hurt(damageSources().mobAttack(this), GRAB_DAMAGE)) {
-                Vec3 away = horizontalAway(victim.position(), position());
-                victim.setDeltaMovement(away.x * 0.3, 0.55, away.z * 0.3);
-                victim.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    Vec3 away = horizontalAway(victim.position(), position());
+                    Vec3 mv = victim.getDeltaMovement();
+                    victim.setDeltaMovement(mv.x * (1.0D - scale) + away.x * 0.3 * scale, mv.y * (1.0D - scale) + 0.55 * scale, mv.z * (1.0D - scale) + away.z * 0.3 * scale);
+                    victim.hurtMarked = true;
+                }
             }
             for (LivingEntity other : victims(ground, 1.5, 1, 2)) {
                 if (other == victim) continue;
@@ -558,9 +567,12 @@ public final class TideRemnantHermitCrabEntity extends PathfinderMob implements 
         if (t >= CANNON_CHARGE && t < CANNON_SWEEP) {
             // 吸潮：5 格内的生物被轻微拉近；地面水花画出 120° 扇形预警
             for (LivingEntity e : victims(position(), 5, 2, 3)) {
-                Vec3 pull = horizontalAway(position(), e.position()).scale(0.05);
-                e.setDeltaMovement(e.getDeltaMovement().add(pull));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    Vec3 pull = horizontalAway(position(), e.position()).scale(0.05 * scale);
+                    e.setDeltaMovement(e.getDeltaMovement().add(pull));
+                    e.hurtMarked = true;
+                }
             }
             for (int i = 0; i < 3; i++) {
                 Vec3 from = position().add((random.nextDouble() - 0.5) * 12, 0.3 + random.nextDouble() * 2, (random.nextDouble() - 0.5) * 12);
@@ -601,8 +613,11 @@ public final class TideRemnantHermitCrabEntity extends PathfinderMob implements 
                     if (distanceToSegment(c, origin, end) > 0.6 + e.getBbWidth() * 0.5) continue;
                     e.invulnerableTime = 0;
                     if (e.hurt(damageSources().mobAttack(this), BEAM_DAMAGE)) {
-                        e.setDeltaMovement(e.getDeltaMovement().add(dir.x * 0.35, 0.05, dir.z * 0.35));
-                        e.hurtMarked = true;
+                        double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                        if (scale > 0.0D) {
+                            e.setDeltaMovement(e.getDeltaMovement().add(dir.x * 0.35 * scale, 0.05 * scale, dir.z * 0.35 * scale));
+                            e.hurtMarked = true;
+                        }
                     }
                 }
                 // 扫过的地面 0.5 秒后喷出间歇泉，沿光柱的近、中、远三个距离轮流出现

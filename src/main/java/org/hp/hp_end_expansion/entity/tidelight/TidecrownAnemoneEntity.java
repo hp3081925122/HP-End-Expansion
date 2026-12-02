@@ -230,8 +230,12 @@ public final class TidecrownAnemoneEntity extends Monster implements GeoEntity {
     }
     private void hit(LivingEntity v, float damage, Vec3 dir, double push) {
         if (!v.hurt(damageSources().mobAttack(this), damage)) return;
-        Vec3 horizontal = new Vec3(dir.x, 0, dir.z).normalize().scale(push);
-        v.setDeltaMovement(v.getDeltaMovement().add(horizontal).add(0, 0.12, 0)); v.hurtMarked = true;
+        double scale = Math.max(0.0D, 1.0D - v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        if (scale > 0.0D) {
+            Vec3 horizontal = new Vec3(dir.x, 0, dir.z).normalize().scale(push * scale);
+            v.setDeltaMovement(v.getDeltaMovement().add(horizontal).add(0, 0.12 * scale, 0));
+            v.hurtMarked = true;
+        }
     }
     @Override public boolean hurt(DamageSource source, float amount) {
         if (skill() == BLOOM && skillAge(0) > BLOOM_END) amount *= 1.3F;

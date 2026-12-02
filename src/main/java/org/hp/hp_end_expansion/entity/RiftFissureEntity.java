@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -139,8 +140,11 @@ public final class RiftFissureEntity extends Entity {
                 hurt = target.hurt(this.damageSources().magic(), this.damage);
             }
             if (hurt) {
-                target.push(0.0D, this.launch, 0.0D);
-                target.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    target.push(0.0D, this.launch * scale, 0.0D);
+                    target.hurtMarked = true;
+                }
             }
         }
         // 爆发碎片与音效

@@ -1,5 +1,6 @@
 package org.hp.hp_end_expansion.worldgen.tidelight;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.*;
 import net.minecraft.util.RandomSource;
@@ -9,11 +10,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import org.hp.hp_end_expansion.block.tidelight.HangingGlowkelpBlock;
 import org.hp.hp_end_expansion.block.tidelight.ReefstoneBlock;
 import org.hp.hp_end_expansion.registry.ModTidelight;
 import org.hp.hp_end_expansion.worldgen.*;
+import org.slf4j.Logger;
 
 public final class TidelightFeature extends Feature<TidelightFeature.Settings> {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public record Settings(String kind) implements FeatureConfiguration {
         public static final Codec<Settings> CODEC = Codec.STRING.fieldOf("kind").xmap(Settings::new, Settings::kind).codec();
     }
@@ -202,21 +206,32 @@ public final class TidelightFeature extends Feature<TidelightFeature.Settings> {
         }
     }
     private void curtains(TidelightTerrain t, int minX, int minZ, RandomSource random) {
+        int placed = 0;
         for (int x = minX; x < minX + 16; x++) for (int z = minZ; z < minZ + 16; z++) {
             boolean inBiome = t.reef(new BlockPos(x, 64, z));
             double shape = t.noise.sample(x / 14.0, z / 14.0);
-            int length = 3 + (int)Math.round(shape * 9);
+            // 仅在噪声斑块区域内零星垂挂，保留大片裸露礁石底面避免视觉密集
+            if (shape < 0.52) continue;
+            double patch = Math.min(1.0, (shape - 0.52) / 0.48);
+            int length = 3 + (int)Math.round(patch * 8);
             for (int y = 140; y >= 16; y--) {
                 BlockPos at = new BlockPos(x, y, z);
                 BlockState state = t.level.getBlockState(at);
                 if (!inBiome && !ReefstoneBlock.isReef(state) && !state.is(ModTidelight.REEF_BONE_BLOCK.get())) continue;
                 if (!ReefstoneBlock.isReef(state) && !state.is(Blocks.END_STONE) && !state.is(ModTidelight.REEF_BONE_BLOCK.get()) && !state.is(ModTidelight.LUMEN_CORAL_BLOCK.get())) continue;
-                if (!t.level.isEmptyBlock(at.below())) continue;
+                BlockPos below = at.below();
+                if (!t.level.isEmptyBlock(below)) continue;
+                // 避免正交相邻两格紧贴生成，保持疏朗垂帘观感
+                if (HangingGlowkelpBlock.isVine(t.level.getBlockState(below.north())) || HangingGlowkelpBlock.isVine(t.level.getBlockState(below.west()))) continue;
                 boolean clear = true;
                 for (int d = 2; d <= 8; d++) if (!t.level.isEmptyBlock(at.below(d))) { clear = false; break; }
-                double density = clear ? 0.75 : 0.333;
-                if (StarwreckNoise.unit(t.level.getSeed(), x, y, z) < density) t.vine(at, clear ? length : Math.min(6, length), random);
+                double density = clear ? 0.16 : 0.10;
+                if (StarwreckNoise.unit(t.level.getSeed(), x, y, z) < density) {
+                    t.vine(at, clear ? length : Math.min(6, length), random);
+                    placed++;
+                }
             }
         }
+        LOGGER.debug("Tidelight curtains placed {} hanging glowkelp vines in chunk ({}, {})", placed, minX >> 4, minZ >> 4);
     }
 }

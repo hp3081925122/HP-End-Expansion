@@ -411,8 +411,11 @@ public final class StarChaserEntity extends Monster implements GeoEntity {
         for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.5), this::canHit)) {
             if (!chargeHits.add(e.getId())) continue;
             if (e.hurt(damageSources().mobAttack(this), CombatConfigs.STAR_CHASER.damage("chargeDamage"))) {
-                e.setDeltaMovement(e.getDeltaMovement().add(aim.x * 1.3, 0.65, aim.z * 1.3));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    e.setDeltaMovement(e.getDeltaMovement().add(aim.x * 1.3 * scale, 0.65 * scale, aim.z * 1.3 * scale));
+                    e.hurtMarked = true;
+                }
                 playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.6F, 0.6F);
             }
         }
@@ -434,8 +437,11 @@ public final class StarChaserEntity extends Monster implements GeoEntity {
             if (d > 4.4 || d > 1.0E-4 && (f.x * dx + f.z * dz) / d > 0.35) continue;
             if (e.hurt(damageSources().mobAttack(this), CombatConfigs.STAR_CHASER.damage("sweepDamage"))) {
                 e.knockback(1.4, getX() - e.getX(), getZ() - e.getZ());
-                e.setDeltaMovement(e.getDeltaMovement().add(0, 0.3, 0));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    e.setDeltaMovement(e.getDeltaMovement().add(0, 0.3 * scale, 0));
+                    e.hurtMarked = true;
+                }
             }
         }
     }
@@ -450,8 +456,11 @@ public final class StarChaserEntity extends Monster implements GeoEntity {
             if (e.hurt(damageSources().mobAttack(this), CombatConfigs.STAR_CHASER.damage("stompDamage"))) {
                 away = away.lengthSqr() < 1.0E-4 ? forward() : away.normalize();
                 e.knockback(1.2, -away.x, -away.z);
-                e.setDeltaMovement(e.getDeltaMovement().add(0, 0.55, 0));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    e.setDeltaMovement(e.getDeltaMovement().add(0, 0.55 * scale, 0));
+                    e.hurtMarked = true;
+                }
             }
         }
         if (level() instanceof ServerLevel server) {
@@ -481,8 +490,11 @@ public final class StarChaserEntity extends Monster implements GeoEntity {
             if (e.hurt(damageSources().mobAttack(this), CombatConfigs.STAR_CHASER.damage("waveDamage"))) {
                 double k = d < 1.0E-4 ? 0 : 1 / d;
                 e.knockback(0.7, -dx * k, -dz * k);
-                e.setDeltaMovement(e.getDeltaMovement().add(0, 0.4, 0));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    e.setDeltaMovement(e.getDeltaMovement().add(0, 0.4 * scale, 0));
+                    e.hurtMarked = true;
+                }
             }
         }
     }

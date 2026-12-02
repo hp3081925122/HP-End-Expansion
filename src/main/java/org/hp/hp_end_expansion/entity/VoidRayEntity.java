@@ -421,10 +421,12 @@ public final class VoidRayEntity extends Monster implements GeoEntity {
                 continue;
             }
             this.diveHits.add(victim.getId());
+            Vec3 beforeMotion = victim.getDeltaMovement();
+            boolean wasHurtMarked = victim.hurtMarked;
             if (victim.hurt(this.damageSources().mobAttack(this), CombatConfigs.VOID_RAY.damage("diveDamage"))) {
-                // 只向上击飞，避免把玩家推下虚空
-                victim.setDeltaMovement(victim.getDeltaMovement().multiply(0.2D, 0.0D, 0.2D).add(0.0D, 0.6D, 0.0D));
-                victim.hurtMarked = true;
+                // 裂空鳐俯冲不产生击退与击飞
+                victim.setDeltaMovement(beforeMotion);
+                victim.hurtMarked = wasHurtMarked;
                 LOGGER.debug("Void Ray {} dive hit {}", this.getId(), victim.getName().getString());
             }
         }

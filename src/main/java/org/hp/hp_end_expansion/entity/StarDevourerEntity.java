@@ -691,8 +691,12 @@ public final class StarDevourerEntity extends Monster implements GeoEntity {
             }
             this.hitOnce.add(victim.getId());
             if (victim.hurt(this.damageSources().mobAttack(this), CombatConfigs.STAR_DEVOURER.damage("diveDamage"))) {
-                victim.setDeltaMovement(victim.getDeltaMovement().multiply(0.2D, 0.0D, 0.2D).add(0.0D, 0.7D, 0.0D));
-                victim.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    Vec3 mv = victim.getDeltaMovement();
+                    victim.setDeltaMovement(mv.x * (1.0D - 0.8D * scale), mv.y * (1.0D - scale) + 0.7D * scale, mv.z * (1.0D - 0.8D * scale));
+                    victim.hurtMarked = true;
+                }
                 LOGGER.debug("Star Devourer {} dive hit {}", this.getId(), victim.getName().getString());
             }
         }
@@ -706,8 +710,11 @@ public final class StarDevourerEntity extends Monster implements GeoEntity {
                 continue;
             }
             if (victim.hurt(this.damageSources().mobAttack(this), damage) && lift > 0.0D) {
-                victim.setDeltaMovement(victim.getDeltaMovement().add(0.0D, lift, 0.0D));
-                victim.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    victim.setDeltaMovement(victim.getDeltaMovement().add(0.0D, lift * scale, 0.0D));
+                    victim.hurtMarked = true;
+                }
             }
         }
     }

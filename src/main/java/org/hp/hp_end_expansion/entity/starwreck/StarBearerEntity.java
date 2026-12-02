@@ -346,8 +346,11 @@ public final class StarBearerEntity extends Monster implements GeoEntity {
             // 顺着挥砍方向横着甩出去，再带一点往外
             float r = a * Mth.DEG_TO_RAD;
             Vec3 push = BearerVfxEntity.toWorld(yBodyRot, Mth.cos(r) * 0.9 + Mth.sin(r) * 0.5, 0, -Mth.sin(r) * 0.9 + Mth.cos(r) * 0.5);
-            double keep = 1 - living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
-            if (keep > 0) living.push(push.x * keep, 0.32 * keep, push.z * keep);
+            double keep = Math.max(0.0D, 1.0D - living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+            if (keep > 0.0D) {
+                living.push(push.x * keep, 0.32 * keep, push.z * keep);
+                living.hurtMarked = true;
+            }
         }
     }
 
@@ -382,7 +385,13 @@ public final class StarBearerEntity extends Monster implements GeoEntity {
         for (LivingEntity living : level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(1), e -> e.isAlive() && e != this && !isKin(e))) {
             AABB box = living.getBoundingBox().inflate(0.35);
             if (!box.contains(from) && box.clip(from, end).isEmpty()) continue;
-            if (living.hurt(damageSources().mobAttack(this), 5)) living.push(dir.x * 0.15, 0.04, dir.z * 0.15);
+            if (living.hurt(damageSources().mobAttack(this), 5)) {
+                double keep = Math.max(0.0D, 1.0D - living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (keep > 0.0D) {
+                    living.push(dir.x * 0.15 * keep, 0.04 * keep, dir.z * 0.15 * keep);
+                    living.hurtMarked = true;
+                }
+            }
         }
     }
 
@@ -495,8 +504,14 @@ public final class StarBearerEntity extends Monster implements GeoEntity {
                 double d = Math.sqrt(living.distanceToSqr(ring.at.x, living.getY(), ring.at.z));
                 boolean crossed = ring.age == 1 ? d <= ring.radius : d <= ring.radius && d >= prev - 0.3;
                 if (!crossed || !ring.hit.add(living.getId())) continue;
-                if (living.hurt(damageSources().mobAttack(this), 6))
-                    living.setDeltaMovement(living.getDeltaMovement().x, 0.55, living.getDeltaMovement().z);
+                if (living.hurt(damageSources().mobAttack(this), 6)) {
+                    double keep = Math.max(0.0D, 1.0D - living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                    if (keep > 0.0D) {
+                        Vec3 mv = living.getDeltaMovement();
+                        living.setDeltaMovement(mv.x, mv.y * (1.0D - keep) + 0.55 * keep, mv.z);
+                        living.hurtMarked = true;
+                    }
+                }
             }
             if (ring.age >= BearerVfxEntity.RING_TICKS) rings.remove(i);
         }

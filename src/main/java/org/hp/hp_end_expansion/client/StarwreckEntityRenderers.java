@@ -2,11 +2,13 @@ package org.hp.hp_end_expansion.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
+import org.slf4j.Logger;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -151,8 +153,10 @@ public final class StarwreckEntityRenderers {
     }
 
     private static final class Model<T extends Mob & GeoEntity> extends GeoModel<T> {
+        private static final Logger LOGGER = LogUtils.getLogger();
         private static final String[] CRYSTAL_BONES = {"crystal_1", "crystal_2", "crystal_3", "crystal_4"};
         private final ResourceLocation model, texture, overload, animation;
+        private boolean loggedCallerRig;
 
         Model(String name) {
             model = id("geo/" + name + ".geo.json");
@@ -183,6 +187,15 @@ public final class StarwreckEntityRenderers {
                 GeoBone broken = getAnimationProcessor().getBone("star_broken");
                 if (whole != null) whole.setHidden(bearer.isStarBroken());
                 if (broken != null) broken.setHidden(!bearer.isStarBroken());
+            }
+            // 首次绑定唤星者时输出手臂与手杖骨骼挂载调试日志
+            if (animatable instanceof StarCallerEntity caller && !loggedCallerRig) {
+                loggedCallerRig = true;
+                GeoBone armRight = getAnimationProcessor().getBone("arm_right");
+                GeoBone staff = getAnimationProcessor().getBone("staff");
+                GeoBone orbit = getAnimationProcessor().getBone("orbit");
+                LOGGER.debug("Star Caller rig bound: entityId={}, armRight={}, staff={}, orbit={}",
+                    caller.getId(), armRight != null, staff != null, orbit != null);
             }
         }
     }

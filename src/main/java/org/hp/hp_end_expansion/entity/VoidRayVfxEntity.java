@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
@@ -54,6 +55,7 @@ public final class VoidRayVfxEntity extends Entity {
     private static final EntityDataAccessor<Boolean> TIDE = SynchedEntityData.defineId(VoidRayVfxEntity.class, EntityDataSerializers.BOOLEAN);
 
     private UUID ownerId;
+    private boolean fromVoidRay;
     private float damage = -1.0F;
     private float secondaryDamage = -1.0F;
 
@@ -78,6 +80,7 @@ public final class VoidRayVfxEntity extends Entity {
         vfx.entityData.set(LIFE, life);
         if (owner != null) {
             vfx.ownerId = owner.getUUID();
+            vfx.fromVoidRay = owner instanceof VoidRayEntity;
         }
         // 裂空鳐与噬星鳐王的特效改用潮光配色
         if (owner instanceof VoidRayEntity || owner instanceof StarDevourerEntity) {
@@ -214,12 +217,12 @@ public final class VoidRayVfxEntity extends Entity {
                 continue;
             }
             if (last) {
-                victim.setDeltaMovement(victim.getDeltaMovement().multiply(0.3D, 0.0D, 0.3D).add(0.0D, 0.6D, 0.0D));
-                victim.hurtMarked = true;
+                // 裂空鳐漩涡结束时不产生击飞
                 continue;
             }
-            if (dist > 0.3D) {
-                victim.setDeltaMovement(victim.getDeltaMovement().add(toCenter.scale(0.08D / dist)));
+            double scale = knockbackScale(victim);
+            if (dist > 0.3D && scale > 0.0D) {
+                victim.setDeltaMovement(victim.getDeltaMovement().add(toCenter.scale(0.08D * scale / dist)));
                 victim.hurtMarked = true;
             }
             if (dist < 1.5D && (t - VORTEX_ARM) % 10 == 0) {
@@ -236,6 +239,11 @@ public final class VoidRayVfxEntity extends Entity {
         if (last) {
             serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.HOSTILE, 1.4F, 0.5F);
         }
+    }
+
+    // 按目标击退抗性计算位移保留比例
+    private static double knockbackScale(LivingEntity victim) {
+        return Math.max(0.0D, 1.0D - victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
     }
 
     // 己方与无效目标不受特效影响
@@ -266,17 +274,19 @@ public final class VoidRayVfxEntity extends Entity {
             if (dist > 10.0D) {
                 continue;
             }
-            // 坍缩：半径 6 内伤害并向上击飞
+            double scale = knockbackScale(victim);
+            // 坍缩：半径 6 内伤害并按击退抗性向上击飞
             if (last) {
-                if (dist <= 6.0D && this.hurtVictim(serverLevel, victim, this.secondaryDamage >= 0 ? this.secondaryDamage : 12.0F)) {
-                    victim.setDeltaMovement(victim.getDeltaMovement().multiply(0.3D, 0.0D, 0.3D).add(0.0D, 0.8D, 0.0D));
+                if (dist <= 6.0D && this.hurtVictim(serverLevel, victim, this.secondaryDamage >= 0 ? this.secondaryDamage : 12.0F) && scale > 0.0D) {
+                    Vec3 mv = victim.getDeltaMovement();
+                    victim.setDeltaMovement(mv.x * (1.0D - 0.7D * scale), mv.y * (1.0D - scale) + 0.8D * scale, mv.z * (1.0D - 0.7D * scale));
                     victim.hurtMarked = true;
                 }
                 continue;
             }
-            // 吸力：越近越强，0.05 到 0.12
-            if (dist > 0.5D) {
-                double pull = 0.05D + 0.07D * (1.0D - dist / 10.0D);
+            // 吸力：越近越强，0.05 到 0.12，受击退抗性减免
+            if (dist > 0.5D && scale > 0.0D) {
+                double pull = (0.05D + 0.07D * (1.0D - dist / 10.0D)) * scale;
                 victim.setDeltaMovement(victim.getDeltaMovement().add(to.scale(pull / dist)));
                 victim.hurtMarked = true;
             }
@@ -334,10 +344,21 @@ public final class VoidRayVfxEntity extends Entity {
                 damage = 10.0F;
             }
             if (this.damage >= 0) damage = this.damage;
+            Vec3 beforeMotion = victim.getDeltaMovement();
+            boolean wasHurtMarked = victim.hurtMarked;
             boolean hurt = this.hurtVictim(serverLevel, victim, damage);
             if (hurt) {
-                victim.setDeltaMovement(victim.getDeltaMovement().add(0.0D, 0.45D, 0.0D));
-                victim.hurtMarked = true;
+                if (this.fromVoidRay || owner instanceof VoidRayEntity) {
+                    // 裂空鳐星陨不产生任何击退或上抛
+                    victim.setDeltaMovement(beforeMotion);
+                    victim.hurtMarked = wasHurtMarked;
+                } else {
+                    double scale = knockbackScale(victim);
+                    if (scale > 0.0D) {
+                        victim.setDeltaMovement(victim.getDeltaMovement().add(0.0D, 0.45D * scale, 0.0D));
+                        victim.hurtMarked = true;
+                    }
+                }
             }
         }
         serverLevel.sendParticles(this.shardParticle(), this.getX(), this.getY() + 0.3D, this.getZ(), 10, 0.6D, 0.2D, 0.6D, 0.22D);

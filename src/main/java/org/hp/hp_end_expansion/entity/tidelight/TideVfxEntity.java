@@ -15,6 +15,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -93,8 +94,12 @@ public final class TideVfxEntity extends Entity {
             for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, box, TideRemnantHermitCrabEntity::canHit)) {
                 e.invulnerableTime = 0;
                 if (e.hurt(source(), 4)) {
-                    e.setDeltaMovement(e.getDeltaMovement().multiply(0.5, 0, 0.5).add(0, 0.8, 0));
-                    e.hurtMarked = true;
+                    double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                    if (scale > 0.0D) {
+                        Vec3 mv = e.getDeltaMovement();
+                        e.setDeltaMovement(mv.x * (1.0D - 0.5D * scale), mv.y * (1.0D - scale) + 0.8D * scale, mv.z * (1.0D - 0.5D * scale));
+                        e.hurtMarked = true;
+                    }
                 }
             }
             server.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 1, getZ(), 30, 0.4, 1.0, 0.4, 0.3);
@@ -118,8 +123,11 @@ public final class TideVfxEntity extends Entity {
                 if (e.hurt(source(), 6)) {
                     Vec3 away = dist < 1.0E-3 ? new Vec3(0, 0, 1) : d.scale(1 / dist);
                     e.knockback(1.2, -away.x, -away.z);
-                    e.setDeltaMovement(e.getDeltaMovement().add(0, 0.3, 0));
-                    e.hurtMarked = true;
+                    double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                    if (scale > 0.0D) {
+                        e.setDeltaMovement(e.getDeltaMovement().add(0, 0.3 * scale, 0));
+                        e.hurtMarked = true;
+                    }
                 }
             }
             for (int i = 0; i < 24; i++) {

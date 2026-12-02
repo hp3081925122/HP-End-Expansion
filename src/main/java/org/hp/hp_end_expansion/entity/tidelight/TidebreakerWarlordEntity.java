@@ -410,9 +410,12 @@ public final class TidebreakerWarlordEntity extends Monster implements GeoEntity
             for (LivingEntity e : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(ROAR_RADIUS), this::canHit)) {
                 Vec3 d = e.position().subtract(position());
                 if (d.horizontalDistance() > ROAR_RADIUS) continue;
-                Vec3 push = new Vec3(d.x, 0, d.z).normalize().scale(1.1);
-                e.setDeltaMovement(e.getDeltaMovement().add(push.x, 0.35, push.z));
-                e.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    Vec3 push = new Vec3(d.x, 0, d.z).normalize().scale(1.1 * scale);
+                    e.setDeltaMovement(e.getDeltaMovement().add(push.x, 0.35 * scale, push.z));
+                    e.hurtMarked = true;
+                }
             }
         }
     }
@@ -469,10 +472,13 @@ public final class TidebreakerWarlordEntity extends Monster implements GeoEntity
         hitIds.add(e.getId());
         e.invulnerableTime = 0;
         if (!e.hurt(damageSources().mobAttack(this), damage)) return false;
-        Vec3 dir = Vec3.ZERO;
-        if (push.lengthSqr() > 1.0E-4) dir = push.normalize().scale(knock);
-        e.setDeltaMovement(e.getDeltaMovement().add(dir.x, up, dir.z));
-        e.hurtMarked = true;
+        double scale = Math.max(0.0D, 1.0D - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        if (scale > 0.0D) {
+            Vec3 dir = Vec3.ZERO;
+            if (push.lengthSqr() > 1.0E-4) dir = push.normalize().scale(knock * scale);
+            e.setDeltaMovement(e.getDeltaMovement().add(dir.x, up * scale, dir.z));
+            e.hurtMarked = true;
+        }
         if (DEBUG) LOGGER.info("TidebreakerWarlord damage applied: entity={}, skill={}, target={}, damage={}", getId(), NAMES[skill()], e.getId(), damage);
         return true;
     }

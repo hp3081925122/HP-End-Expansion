@@ -346,8 +346,11 @@ public final class TidelampWyrmEntity extends Monster implements GeoEntity {
             if (v.hurt(damageSources().mobAttack(this), SWEEP_DAMAGE)) {
                 Vec3 out = horizontalAway(v.position(), position());
                 v.knockback(1.5, -out.x, -out.z);
-                v.setDeltaMovement(v.getDeltaMovement().add(0, 0.35, 0));
-                v.hurtMarked = true;
+                double scale = Math.max(0.0D, 1.0D - v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                if (scale > 0.0D) {
+                    v.setDeltaMovement(v.getDeltaMovement().add(0, 0.35 * scale, 0));
+                    v.hurtMarked = true;
+                }
             }
         }
     }
@@ -414,8 +417,11 @@ public final class TidelampWyrmEntity extends Monster implements GeoEntity {
                 for (LivingEntity v : near(maelCenter, MAEL_PULL_RADIUS, 6)) {
                     Vec3 in = maelCenter.subtract(v.position()).multiply(1, 0, 1);
                     if (in.lengthSqr() < 1) continue;
-                    v.setDeltaMovement(v.getDeltaMovement().add(in.normalize().scale(0.055)));
-                    v.hurtMarked = true;
+                    double scale = Math.max(0.0D, 1.0D - v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                    if (scale > 0.0D) {
+                        v.setDeltaMovement(v.getDeltaMovement().add(in.normalize().scale(0.055 * scale)));
+                        v.hurtMarked = true;
+                    }
                 }
                 // 漩涡外圈每 10 tick 从空中落下一枚晶核，砸出晶刺丛
                 if (skillTicks % 10 == 0) {
@@ -440,8 +446,11 @@ public final class TidelampWyrmEntity extends Monster implements GeoEntity {
                 if (v.hurt(damageSources().mobAttack(this), MAEL_SLAM_DAMAGE)) {
                     Vec3 out = horizontalAway(v.position(), maelCenter);
                     v.knockback(1.6, -out.x, -out.z);
-                    v.setDeltaMovement(v.getDeltaMovement().add(0, 0.5, 0));
-                    v.hurtMarked = true;
+                    double scale = Math.max(0.0D, 1.0D - v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                    if (scale > 0.0D) {
+                        v.setDeltaMovement(v.getDeltaMovement().add(0, 0.5 * scale, 0));
+                        v.hurtMarked = true;
+                    }
                 }
             }
             // 外圈冲击波：7 格内 5 伤害（内圈已吃到砸地的不重复结算）
@@ -450,7 +459,7 @@ public final class TidelampWyrmEntity extends Monster implements GeoEntity {
                 if (v.hurt(damageSources().mobAttack(this), 5)) {
                     Vec3 out = horizontalAway(v.position(), maelCenter);
                     v.knockback(1.2, -out.x, -out.z);
-                    v.hurtMarked = true;
+                    if (v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 1.0D) v.hurtMarked = true;
                 }
             }
             AbyssVfxEntity.spawn(s, this, AbyssVfxEntity.SHOCKWAVE, maelCenter, 7F, maelCenter);
@@ -468,7 +477,7 @@ public final class TidelampWyrmEntity extends Monster implements GeoEntity {
         for (LivingEntity v : near(position(), 7, 4)) {
             Vec3 out = horizontalAway(v.position(), position());
             v.knockback(1.4, -out.x, -out.z);
-            v.hurtMarked = true;
+            if (v.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 1.0D) v.hurtMarked = true;
         }
         AbyssVfxEntity.spawn(s, this, AbyssVfxEntity.SHOCKWAVE, new Vec3(getX(), groundY(position()), getZ()), 7F, position());
     }

@@ -130,7 +130,7 @@ public final class TidebreakerShrimpEntity extends Monster implements GeoEntity 
             if(clip(a,e.getBoundingBox().getCenter()).distanceToSqr(e.getBoundingBox().getCenter())>.01)continue;
             if(skill()==DASH&&hitIds.contains(e.getId()))continue;
             if(second&&hitIds.contains(e.getId())&&e.getLastHurtByMob()==this)e.invulnerableTime=0;
-            if(e.hurt(damageSources().mobAttack(this),damage)){hits++;hitIds.add(e.getId());e.setDeltaMovement(e.getDeltaMovement().add(forward().scale(.2)).add(0,.06,0));e.hurtMarked=true;if(DEBUG)LOGGER.debug("Tidebreaker damage applied: entity={}, skill={}, target={}, damage={}",getId(),skill(),e.getId(),damage);}
+            if(e.hurt(damageSources().mobAttack(this),damage)){hits++;hitIds.add(e.getId());double scale=Math.max(0D,1D-e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));if(scale>0D){e.setDeltaMovement(e.getDeltaMovement().add(forward().scale(.2*scale)).add(0,.06*scale,0));e.hurtMarked=true;}if(DEBUG)LOGGER.debug("Tidebreaker damage applied: entity={}, skill={}, target={}, damage={}",getId(),skill(),e.getId(),damage);}
         }
         if(DEBUG)LOGGER.debug("Tidebreaker strike resolved: entity={}, skill={}, age={}, hits={}, start={}, end={}",getId(),skill(),(int)skillAge(0),hits,a,b);
     }
