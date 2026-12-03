@@ -1,10 +1,13 @@
 package org.hp.hp_end_expansion.compat;
 
-import java.lang.reflect.Method;
-import net.minecraft.resources.ResourceKey;
+import java.util.Set;
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.TheEndBiomeSource;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.hp.hp_end_expansion.Hp_end_expansion;
 import org.hp.hp_end_expansion.worldgen.StarwreckConfig;
 import org.hp.hp_end_expansion.worldgen.StarwreckWorldgen;
@@ -14,14 +17,14 @@ import org.slf4j.LoggerFactory;
 
 public final class TerrablenderCompat {
     private static final Logger LOGGER = LoggerFactory.getLogger(Hp_end_expansion.MODID + "/terrablender");
-    private static final int BIOME_WEIGHT = 5;
     private static volatile Boolean terrablenderPresent;
-    private static boolean starwreckRegistered;
-    private static boolean tidelightRegistered;
 
     private TerrablenderCompat() {
     }
 
+    /**
+     * 检测类路径中是否存在 TerraBlender 的末地群系注册表。
+     */
     public static boolean isLoaded() {
         Boolean present = terrablenderPresent;
         if (present != null) {
@@ -37,38 +40,43 @@ public final class TerrablenderCompat {
         }
     }
 
+    /**
+     * 注册末地群系诊断监听。
+     * 不再向 TerraBlender 的 EndBiomeRegistry 注册，而是由 EndBiomeSourceMixin 直接与 TerraBlender 兼容共存，
+     * 以避开 TerraBlender 末地虚空层错配、四层独立噪声撕裂以及 possibleBiomes 缓存未刷新的问题。
+     */
     public static void registerListener() {
         if (isLoaded()) {
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, TerrablenderCompat::registerBiomes);
+            LOGGER.info("Detected TerraBlender EndBiomeRegistry; using direct TheEndBiomeSource coexistence mode instead of EndBiomeRegistry registration");
         }
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(TerrablenderCompat::logEndDiagnostics);
     }
 
-    private static void registerBiomes(ServerAboutToStartEvent event) {
-        if (!isLoaded() || (!StarwreckConfig.enabled() && !StarwreckConfig.tidelightEnabled())) return;
-        try {
-            Class<?> registry = Class.forName("terrablender.api.EndBiomeRegistry", false, TerrablenderCompat.class.getClassLoader());
-            Method highlands = registry.getMethod("registerHighlandsBiome", ResourceKey.class, int.class);
-            Method midlands = registry.getMethod("registerMidlandsBiome", ResourceKey.class, int.class);
-            Method edge = registry.getMethod("registerEdgeBiome", ResourceKey.class, int.class);
-            if (StarwreckConfig.enabled() && !starwreckRegistered) {
-                register(highlands, StarwreckWorldgen.BIOME);
-                register(midlands, StarwreckWorldgen.BIOME);
-                register(edge, StarwreckWorldgen.BIOME);
-                starwreckRegistered = true;
-            }
-            if (StarwreckConfig.tidelightEnabled() && !tidelightRegistered) {
-                register(highlands, TidelightWorldgen.BIOME);
-                register(midlands, TidelightWorldgen.BIOME);
-                register(edge, TidelightWorldgen.BIOME);
-                tidelightRegistered = true;
-            }
-            LOGGER.info("TerraBlender End biome compatibility registered for HP End Expansion");
-        } catch (ReflectiveOperationException | LinkageError exception) {
-            LOGGER.error("Failed to register HP End Expansion biomes with TerraBlender", exception);
+    private static void logEndDiagnostics(ServerStartedEvent event) {
+        ServerLevel end = event.getServer().getLevel(Level.END);
+        if (end == null) {
+            LOGGER.warn("End biome diagnostics: Level.END is null on ServerStartedEvent");
+            return;
         }
-    }
-
-    private static void register(Method method, ResourceKey<Biome> biome) throws ReflectiveOperationException {
-        method.invoke(null, biome, BIOME_WEIGHT);
+        BiomeSource source = end.getChunkSource().getGenerator().getBiomeSource();
+        Set<Holder<Biome>> possible = source.possibleBiomes();
+        boolean hasStarwreck = possible.stream().anyMatch(holder -> holder.is(StarwreckWorldgen.BIOME));
+        boolean hasTidelight = possible.stream().anyMatch(holder -> holder.is(TidelightWorldgen.BIOME));
+        LOGGER.info(
+            "End biome diagnostics: biomeSource={}, terraBlenderEndApi={}, enableStarwreck={}, enableTidelight={}, possibleBiomesHasStarwreck={}, possibleBiomesHasTidelight={}, possibleBiomeCount={}",
+            source.getClass().getName(),
+            isLoaded(),
+            StarwreckConfig.enabled(),
+            StarwreckConfig.tidelightEnabled(),
+            hasStarwreck,
+            hasTidelight,
+            possible.size()
+        );
+        if (!(source instanceof TheEndBiomeSource)) {
+            LOGGER.warn(
+                "End BiomeSource was replaced by {} instead of TheEndBiomeSource; HP End Expansion custom End biomes cannot inject into this BiomeSource",
+                source.getClass().getName()
+            );
+        }
     }
 }

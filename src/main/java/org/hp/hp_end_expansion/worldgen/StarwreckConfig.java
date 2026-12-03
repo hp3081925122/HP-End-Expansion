@@ -15,5 +15,5 @@ public final class StarwreckConfig {
         SPEC = builder.build();
     }
     public static boolean enabled() { return !SPEC.isLoaded() || ENABLED.get(); }
-    public static boolean tidelightEnabled() { return SPEC.isLoaded() && TIDELIGHT.get(); }
+    public static boolean tidelightEnabled() { return !SPEC.isLoaded() || TIDELIGHT.get(); }
 }
